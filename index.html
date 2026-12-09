@@ -107,6 +107,12 @@ body{font-family:G11,monospace;font-size:12px;color:#5b4a5e;min-height:100vh;bac
 .toast.on{opacity:1}
 .modal{position:fixed;inset:0;background:rgba(60,40,70,.5);display:none;align-items:center;justify-content:center;z-index:30}
 .modal.on{display:flex}
+.wel h3{font-size:16px;margin-bottom:4px}.wel .big{display:block;width:100%;min-height:52px;font-size:15px;margin-top:12px}
+.wel .sub{display:block;width:100%;min-height:44px;margin-top:8px;background:none;border:0;box-shadow:none;color:#9a8aa0;font-size:13px;text-decoration:underline;text-underline-offset:3px}
+.nk input{width:100%;box-sizing:border-box;font:16px G11,monospace;border:2px solid #f4a07a;border-radius:10px;padding:10px 12px;margin:6px 0;color:#5b4a5e}
+.sug{position:fixed;left:50%;transform:translate(-50%,16px);bottom:calc(72px + env(safe-area-inset-bottom,0px));width:min(360px,calc(100vw - 24px));box-sizing:border-box;background:#fffdf7;border:3px solid #c3b2d3;border-radius:14px;padding:10px 12px;z-index:25;opacity:0;pointer-events:none;transition:opacity .2s,transform .25s cubic-bezier(.2,.8,.2,1)}
+.sug.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.sug p{margin:0 0 8px;font-size:13px;color:#5b4a5e;line-height:1.45}.sug .bt{display:flex;gap:8px}.sug .btn{flex:1;min-height:44px;font-size:13px}
 #modal{z-index:40}
 .box{background:#fffdf7;border:4px solid #c3b2d3;border-radius:16px;padding:14px;width:290px;text-align:center}
 .box h3{margin:0 0 8px;font-size:14px;color:#e0663a}
@@ -302,6 +308,9 @@ select,input,textarea{font-size:16px!important}
 <div class="modal" id="pick"><div class="box obox"><h3>액자에 걸 사진 고르기</h3><p>우리 아기 사진이나 같이 찍은 사진을 걸어 보세요. 놀러 온 친구도 볼 수 있어요.</p><div class="opts" id="pickList"></div><div class="bt"><button class="btn pri" id="pickNew">새 사진 올리기</button><button class="btn" id="pickClose">닫기</button></div></div></div>
 <input type="file" id="file3" accept="image/*" hidden>
 <div class="modal" id="pv"><div class="box obox pv"><img id="pvImg" alt=""><div class="row"><button class="btn likeb" id="pvLike">🧡 0</button><span style="flex:1"></span><button class="btn sm warn" id="pvDel">사진 내리기</button><button class="btn sm" id="pvClose">닫기</button></div><ul id="pvCm"></ul><form class="chat" id="pvForm" style="margin-top:0"><input id="pvTxt" maxlength="60" placeholder="댓글 달기" enterkeyhint="send" autocomplete="off"><button class="btn pri">달기</button></form></div></div>
+<div class="modal" id="wel"><div class="box obox wel"><h3>멍냥홈</h3><p>우리 아기 미니홈을 만들고,<br>주인이 없는 사이 친구네 아기도 돌봐 주는 곳이에요.</p><button class="btn pri big" id="welMake">우리 아기 홈피 만들기</button><button class="btn sub" id="welLook">먼저 구경하기</button><p>반려동물이 없어도 놀러 가서 방명록을 남길 수 있어요.</p></div></div>
+<div class="modal" id="nick"><div class="box obox nk"><h3>뭐라고 불러 드릴까요?</h3><p>포스트잇에 이 이름이 같이 붙어요.</p><form id="nkForm"><input id="nkIn" maxlength="10" placeholder="예: 콩이 이모" autocomplete="off" enterkeyhint="done"><div class="bt"><button type="button" class="btn" id="nkSkip">지나가던 친구로</button><button class="btn pri">이 이름으로</button></div></form></div></div>
+<div class="sug" id="sug"><p id="sugT"></p><div class="bt"><button class="btn" id="sugNo">구경만 할래요</button><button class="btn pri" id="sugYes">우리 아기 홈피 만들기</button></div></div>
 <div class="modal" id="ob"><div class="box obox" id="obBox"></div></div>
 <input type="file" id="file" accept="image/*" hidden>
 <input type="file" id="file2" accept="image/*" hidden>
@@ -397,7 +406,7 @@ function genHome(nb,ix){let s=ix*97+13;const r=()=>(s=(s*9301+49297)%233280)/233
  return {id:nb.id,gb,diary,album:null,water:false,name:nb.n,friend:nb.fr,eye:nb.eye,breedTxt:nb.b,kind:nb.k,color:nb.c,fur:nb.k==='cat'?nb.c:null,hat:nb.hat,wall:nb.wall,floor:nb.floor,items,today:3+(r()*20|0),total:120+(r()*900|0),fed:0}}
 const H=()=>view<0?S:nbHomes[view];
 if(!S.key){const r=new Uint32Array(8);crypto.getRandomValues(r);S.key=[...r].map(n=>n.toString(36)).join('').padEnd(24,'k');save()}
-const me=()=>S.onboarded?S.name+'네':'지나가던 친구';
+const me=()=>S.onboarded?S.name+'네':(S.nick||'지나가던 친구');
 const PUB=['name','breedTxt','friend','pp','kind','color','fur','eye','hat','wall','floor','items','intro','age','photo','track'];
 const pubData=()=>{const o={};PUB.forEach(k=>{if(S[k]!==undefined&&S[k]!==null)o[k]=S[k]});return o};
 async function pushHome(){const d=pubData(),js=JSON.stringify(d);if(js===lastPush&&S.made)return;
@@ -837,9 +846,9 @@ function wanderSoon(){pet.wait=40}
 
 /* ---------- UI helpers ---------- */
 let typing;function say(txt,who){$('who').textContent=who||(H().name);clearInterval(typing);let i=0;$('say').textContent='';typing=setInterval(()=>{$('say').textContent=txt.slice(0,++i);if(i>=txt.length)clearInterval(typing)},26)}
-let tt;function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),2200)}
+let tt;function toast(t,ms=2200){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),ms)}
 function addNews(t){S.news.unshift(t);S.news=S.news.slice(0,8)}
-function hud(){const h=H();$('tToday').textContent=h.today;$('tTotal').textContent=h.total;$('dayLbl').textContent=S.day+'일째';
+function hud(){const h=H();$('vHome').textContent=S.onboarded?'우리 집으로':'우리 아기 홈피 만들기';if(S.onboarded)$('sug').classList.remove('on');$('tToday').textContent=h.today;$('tTotal').textContent=h.total;$('dayLbl').textContent=S.day+'일째';
  $('homeAddr').textContent='mnyang.home/'+(view<0?S.id:H().id);
  $('pName').textContent=h.name;$('pBreed').textContent=h.breedTxt||nameOf(h);$('news').innerHTML=S.news.slice(0,6).map(n=>'<li>'+esc(n)+'</li>').join('');
  $('gbN').textContent=h.gb.length;$('gbMini').innerHTML=h.gb.slice(0,3).map(gbLi).join('');$('gbAll').innerHTML=h.gb.map(gbLi).join('');
@@ -962,8 +971,18 @@ async function goNeighbor(ix){visReport();view=ix;decor=false;$('tray').classLis
  await ensurePet();hud();say('주인이 일 나가서 혼자 있었어… 집이 엉망이지? 같이 놀아 줄래?',h.name)}
 $('surf').onclick=()=>nextHome();
 $('vNext').onclick=()=>nextHome();
-$('vHome').onclick=async()=>{if(!S.onboarded){openOb();return}visReport();resetPlay();view=-1;pet.path=[];pet.i=pet.ti=2.5;pet.j=pet.tj=3.5;await ensurePet();hud();say('다녀왔어! 옆집 구경 재밌었다.')};
-$('vForm').onsubmit=e=>{e.preventDefault();const t=$('vNote').value.trim();if(!t){$('vNote').focus();return}$('vNote').value='';const h=H(),st=rnd(STAMPS);h.gb.unshift({s:st,t,w:me(),d:S.day,me:1});if(h.remote)rpc('add_note',{p_home:h.id,p_stamp:st,p_body:t,p_writer:me()}).catch(e=>{console.warn(e.message);toast('포스트잇이 서버에 안 붙었어요. 잠시 뒤 다시 해 주세요.')});vis&&vis.note++;noteFx=h.gb.length;save();hud();toast(h.name+'네 벽에 포스트잇을 붙였어요');careSay('포스트잇 고마워! 주인이 오면 보여 줄게.')};
+function setNick(v){S.nick=v;save();$('nick').classList.remove('on');$('vForm').requestSubmit()}
+$('nkForm').onsubmit=e=>{e.preventDefault();const v=$('nkIn').value.trim().slice(0,10);setNick(v||'')};
+$('nkSkip').onclick=()=>setNick('');
+$('welMake').onclick=()=>{$('wel').classList.remove('on');openOb()};
+$('welLook').onclick=()=>{$('wel').classList.remove('on');nextHome().then(()=>toast('주인이 없는 사이 돌봐 주세요. 아래 「다음 집」으로 계속 구경할 수 있어요.',3600))};
+let sugDone=false;
+function hideSug(){$('sug').classList.remove('on')}
+setInterval(()=>{if(sugDone||S.onboarded||S.noMake||view<0||!vis||obOpen)return;const c=Object.values(vis).reduce((a,b)=>a+b,0);if(c<3&&!vis.note)return;sugDone=true;$('sugT').textContent=H().name+' 돌봐 줘서 고마워요. 우리 아기 홈피도 만들어 볼까요?';$('sug').classList.add('on')},1000);
+$('sugYes').onclick=()=>{hideSug();openOb()};
+$('sugNo').onclick=()=>{hideSug();S.noMake=1;save();toast('언제든 「우리 아기 홈피 만들기」로 시작할 수 있어요',3000)};
+$('vHome').onclick=async()=>{if(!S.onboarded){hideSug();openOb();return}visReport();resetPlay();view=-1;pet.path=[];pet.i=pet.ti=2.5;pet.j=pet.tj=3.5;await ensurePet();hud();say('다녀왔어! 옆집 구경 재밌었다.')};
+$('vForm').onsubmit=e=>{e.preventDefault();const t=$('vNote').value.trim();if(!t){$('vNote').focus();return}if(!S.onboarded&&S.nick===undefined){$('nick').classList.add('on');setTimeout(()=>$('nkIn').focus(),50);return}$('vNote').value='';const h=H(),st=rnd(STAMPS);h.gb.unshift({s:st,t,w:me(),d:S.day,me:1});if(h.remote)rpc('add_note',{p_home:h.id,p_stamp:st,p_body:t,p_writer:me()}).catch(e=>{console.warn(e.message);toast('포스트잇이 서버에 안 붙었어요. 잠시 뒤 다시 해 주세요.')});vis&&vis.note++;noteFx=h.gb.length;save();hud();toast(h.name+'네 벽에 포스트잇을 붙였어요');careSay('포스트잇 고마워! 주인이 오면 보여 줄게.')};
 
 /* guestbook */
 
@@ -1060,7 +1079,7 @@ function obGo(n){obStep=n;cancelAnimationFrame(obRAF);const B=$('obBox');const d
   S.breedTxt=nameOf(S)+' · '+S.age;const first=!S.onboarded;S.onboarded=1;save();closeOb();pet.bounce=1;hud();drawProfile();
   say(first?'짜잔! '+nm+'네 홈피가 생겼어. 오늘부터 여기가 우리 집이야. 꾸미기로 방을 바꾸고, 친구를 초대해 봐.':nm+' 새 모습 어때? 마음에 들어.',nm)}}
 $('remake').onclick=()=>openOb();
-$('ob').onclick=e=>{if(e.target.id==='ob'&&S.onboarded)closeOb()};
+$('ob').onclick=e=>{if(e.target.id==='ob'&&(S.onboarded||view>=0))closeOb()};
 
 /* ---------- wall photo frames ---------- */
 let pickIt=null;
@@ -1079,8 +1098,8 @@ await ensurePet();hud();renderStore();requestAnimationFrame(loop);
 let viaLink=false;
 {const hh=linkAddr();if(hh&&hh!==S.id){const ix=NEIGH.findIndex(n=>n.id===hh);if(ix>=0){viaLink=true;goNeighbor(ix)}else viaLink=await goRemote(hh)}}
 if(!viaLink)syncOwn();
-if(viaLink&&!S.onboarded)toast('친구네 집에 놀러 왔어요. 돌봐 주고, 우리 아기 홈피도 만들어 보세요.');
-else if(!S.onboarded)openOb();else if(!viaLink)say('다녀왔어! 오늘은 누가 놀러 올까?');
+if(viaLink&&!S.onboarded)toast(H().name+'네 집에 놀러 왔어요. 주인이 없는 사이 돌봐 주세요.',4000);
+else if(!S.onboarded)$('wel').classList.add('on');else if(!viaLink)say('다녀왔어! 오늘은 누가 놀러 올까?');
 window.__ok=true;
 </script>
 <script>setTimeout(()=>{if(!window.__ok){document.getElementById('say').textContent='화면을 불러오지 못했습니다. 인터넷 연결(3D 라이브러리)을 확인해 주세요.'}},9000)</script>
