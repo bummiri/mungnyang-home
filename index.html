@@ -114,6 +114,7 @@ body.visiting .vstrip{display:flex}body.visiting .book{box-shadow:0 0 0 3px #f3c
 .toast.on{opacity:1}
 .modal{position:fixed;inset:0;background:rgba(60,40,70,.5);display:none;align-items:center;justify-content:center;z-index:30}
 .modal.on{display:flex}
+.wlbl{grid-column:1/-1;font-size:13px;color:#e0663a;margin:6px 0 0}
 .wel h3{font-size:16px;margin-bottom:4px}.wel .big{display:block;width:100%;min-height:52px;font-size:15px;margin-top:12px}
 .wel .sub{display:block;width:100%;min-height:44px;margin-top:8px;background:none;border:0;box-shadow:none;color:#9a8aa0;font-size:13px;text-decoration:underline;text-underline-offset:3px}
 .nk input{width:100%;box-sizing:border-box;font:16px G11,monospace;border:2px solid #f4a07a;border-radius:10px;padding:10px 12px;margin:6px 0;color:#5b4a5e}
@@ -375,7 +376,9 @@ const CAT={
 };
 const WALLS={sky:{n:'하늘 구름',p:0},cream:{n:'크림 꽃',p:0},pink:{n:'딸기 우유',p:30},mint:{n:'민트 줄무늬',p:30},lemon:{n:'레몬 체크',p:30},night:{n:'밤하늘 별',p:60}};
 const FLOORS={wood:{n:'밝은 마루',p:0},check:{n:'분홍 체크',p:30},tile:{n:'민트 타일',p:30},carpet:{n:'보라 카펫',p:40},grass:{n:'잔디',p:50}};
-const HATS={none:{n:'안 씀',p:0},ribbon:{n:'리본',p:20},party:{n:'고깔모자',p:20},shades:{n:'선글라스',p:30},crown:{n:'왕관',p:50},bread:{n:'식빵 모자',p:40},bee:{n:'꿀벌 더듬이',p:30}};
+const HATS={none:{n:'안 씀',p:0},ribbon:{n:'리본',p:20},party:{n:'고깔모자',p:20},shades:{n:'선글라스',p:30},crown:{n:'왕관',p:50},bread:{n:'식빵 모자',p:40},bee:{n:'꿀벌 더듬이',p:30},beanie:{n:'털모자',p:0},flower:{n:'꽃핀',p:0}};
+const WEARS={none:{n:'안 입음'},tee:{n:'하늘 티셔츠',c:'#7cc8f6'},stripe:{n:'줄무늬 티',c:'#ff8a4c'},hoodie:{n:'보라 후드티',c:'#b49be6'},knit:{n:'빨간 니트',c:'#e86b6b'},rain:{n:'노란 우비',c:'#ffd34d'}};
+const COLLARS={none:{n:'안 함'},red:{n:'빨간 목걸이',c:'#e2504a'},blue:{n:'파란 목걸이',c:'#4a8be2'},pink:{n:'분홍 목걸이',c:'#ff8fb1'},bell:{n:'방울 목걸이',c:'#e2504a',bell:1},scarf:{n:'주황 스카프',c:'#ff8a4c',scarf:1}};
 const TRACKS={walk:{n:'산책 가는 길',p:0},nap:{n:'낮잠 시간',p:50},party:{n:'간식 파티',p:50}};
 const STAMPS=['🐾','🦴','🐟','🧡','⭐','🍀'];
 const PHRASES=['밥 주고 갑니다','너무 귀엽다','우리 집도 놀러와','산책친구 해요','오늘도 출석!','미니룸 예쁘다','배 빵빵해진 거 봐','간식 두고 가요'];
@@ -421,7 +424,7 @@ function genHome(nb,ix){let s=ix*97+13;const r=()=>(s=(s*9301+49297)%233280)/233
 const H=()=>view<0?S:nbHomes[view];
 if(!S.key){const r=new Uint32Array(8);crypto.getRandomValues(r);S.key=[...r].map(n=>n.toString(36)).join('').padEnd(24,'k');save()}
 const me=()=>S.onboarded?S.name+'네':(S.nick||'지나가던 친구');
-const PUB=['name','breedTxt','friend','pp','kind','color','fur','eye','hat','wall','floor','items','intro','age','photo','track'];
+const PUB=['name','breedTxt','friend','pp','kind','color','fur','eye','hat','wear','collar','wall','floor','items','intro','age','photo','track'];
 const pubData=()=>{const o={};PUB.forEach(k=>{if(S[k]!==undefined&&S[k]!==null)o[k]=S[k]});return o};
 async function pushHome(){const d=pubData(),js=JSON.stringify(d);if(js===lastPush&&S.made)return;
  try{if(!S.made){try{await rpc('create_home',{p_id:S.id,p_key:S.key,p_data:d})}catch(e){if(!/23505|duplicate/.test(e.message))throw e;try{await rpc('save_home',{p_id:S.id,p_key:S.key,p_data:d})}catch(e2){S.id=newAddr();localStorage.setItem(KEY,JSON.stringify(S));throw e2}}S.made=1;localStorage.setItem(KEY,JSON.stringify(S))}
@@ -439,6 +442,10 @@ async function goRemote(id){if(!SB_ON)return false;let f;try{f=await fetchHome(i
  let ix=nbHomes.findIndex(x=>x.id===id);if(ix<0){nbHomes.push(h);ix=nbHomes.length-1}else nbHomes[ix]=h;
  rpc('visit',{p_id:id}).then(t=>{if(typeof t==='number'){h.total=t;hud()}}).catch(()=>{});await goNeighbor(ix);return true}
 async function nextHome(){if(SB_ON){try{const id=await rpc('random_home',{p_me:S.id,p_cur:view>=0?H().id:''});if(id&&await goRemote(id))return}catch(e){console.warn('random',e.message)}}goNeighbor(randNb())}
+async function loadGuests(){if(!SB_ON||!S.made)return;try{const since=new Date(Date.now()-864e5).toISOString();const v=await sb('visits?home_id=eq.'+S.id+'&created_at=gt.'+since+'&select=guest_id,created_at&order=created_at.desc&limit=30');
+ const ids=[...new Set(v.map(x=>x.guest_id))].slice(0,3);if(!ids.length||view>=0)return;const hs=await sb('homes?id=in.('+ids.join(',')+')&select=id,data');if(view>=0)return;
+ guests=hs.map(r=>mkGuest(Object.assign({},r.data||{}),(r.data&&r.data.name||'친구')+'네'));
+ const nm=hs.map(r=>(r.data&&r.data.name)||'친구');say(nm.map(n=>n+'네').join(', ')+' 아기가 오늘 놀러 왔어! 같이 놀고 있어.')}catch(e){console.warn('guests',e.message)}}
 async function syncOwn(){if(!SB_ON||!S.onboarded)return;if(!S.made){await pushHome();return}try{const f=await fetchHome(S.id);if(!f){S.made=0;await pushHome();return}
  S.total=f.row.total;S.gb=f.gb;S.diary=f.diary;S.albMeta=Object.assign(S.albMeta||{},f.albMeta);const loc=S.album.filter(u=>!f.albMeta[hk(u)]);S.album=f.album.concat(loc).slice(0,30);localStorage.setItem(KEY,JSON.stringify(S));if(view<0)hud()}catch(e){console.warn('sync',e.message)}}
 
@@ -705,6 +712,12 @@ function draw(sp,pose,f){
  if(g.sit){paint(buf,ell(27.2,25.6,5,4.4),(x,y,b)=>{const c=pc('body',x,y);return b?shade(c):c},OL);
   paint(buf,ell(24.6,29.4,3.2,1.4),(x,y)=>pc('leg',x,g.foot),OL)}
  if(g.lay)paint(buf,ell(6,29.4,3.4,1.4),(x,y)=>pc('leg',x,g.foot),OL);
+ // clothes (code-drawn): recolour the torso
+ if(sp.wear){const wc=sp.wearc||'#7cc8f6',edge=g.lay?99:(g.sit?27:g.bx+g.brx*.45),full=sp.wear==='rain';
+  const tops=g.sit?ell(23,22,7.2,6.6):bpix;tops.forEach(([x,y])=>{const i=y*W+x+XO;if(!buf[i]||buf[i]===OL)return;if(!full&&x>edge)return;
+   let c=wc;if(sp.wear==='stripe')c=(y%2)?wc:'#fffaf2';else if(sp.wear==='knit')c=((x+y)%3===0)?dk(wc,.22):wc;
+   if(!buf[i+W]||buf[i+W]===OL)c=dk(c,.18);buf[i]=c});
+  if(sp.wear==='hoodie'||sp.wear==='rain')paint(buf,ell(HX+5.4,HY+2.6,3.2,3),(x,y,b)=>b?dk(sp.wearc||'#b49be6',.18):(sp.wearc||'#b49be6'),OL)}
  // head (+muzzle as one shape)
  const hpix=ell(HX,HY,g.hrx,g.hry),LS=sp.snout==='long'?1:0,muz=cat?ell(HX-5.2,HY+2.4,3.2,2.4):LS?ell(HX-7.4,HY+3,5.8,2.9):ell(HX-6,HY+3,4.4,3.1);
  const mz=inS(muz);
@@ -734,7 +747,20 @@ function draw(sp,pose,f){
  // blush
  dot(buf,Math.round(HX-1),Math.round(HY+2.4),'#f5a0a8');dot(buf,Math.round(HX),Math.round(HY+2.4),'#f5a0a8');
  // collar
- if(sp.collar&&!g.lay){const cy=Math.round(HY+g.hry-1.2);for(let x=Math.round(HX-1);x<=Math.round(HX+4);x++){const i=cy*W+x+XO;if(buf[i]&&buf[i]!==OL)buf[i]=sp.collar}dot(buf,Math.round(HX+1),cy+1,'#ffd34d')}
+ if(sp.collar&&!g.lay){const cy=Math.round(HY+g.hry-1.2);for(let x=Math.round(HX-1);x<=Math.round(HX+4);x++){const i=cy*W+x+XO;if(buf[i]&&buf[i]!==OL)buf[i]=sp.collar}
+  if(sp.scarf)paint(buf,poly([[HX-1.5,cy+.5],[HX+4.5,cy+.5],[HX+1.5,cy+4.5]]),(x,y,b)=>b?dk(sp.collar,.2):sp.collar,OL);
+  else if(sp.bell){paint(buf,ell(HX+1.5,cy+2.2,1.6,1.6),(x,y,b)=>b?'#d9a520':'#ffd34d',OL)}else dot(buf,Math.round(HX+1),cy+1,'#ffd34d')}
+ // hats (code-drawn)
+ if(sp.hat&&sp.hat!=='none'){const top=Math.round(HY-g.hry),cx=Math.round(HX+1),P=(pix,fn)=>paint(buf,pix,fn,OL),R=(x,y,w,h)=>rect(Math.round(x),Math.round(y),w,h);
+  const h=sp.hat;
+  if(h==='ribbon'){P(R(cx+1,top-2,2,3).concat(R(cx+5,top-2,2,3)),()=>'#ff7fa6');P(R(cx+3,top-1,2,2),()=>'#e2507a')}
+  else if(h==='party'){const px=[];for(let k=0;k<6;k++){const hw=Math.floor(k/2);for(let x=cx-hw;x<=cx+hw;x++)px.push([x,top-6+k])}P(px,(x,y)=>(y%2)?'#7cc8f6':'#ffd34d');P(R(cx,top-8,1,2),()=>'#ff7fa6')}
+  else if(h==='crown'){P(R(cx-3,top-2,7,2).concat([[cx-3,top-3],[cx,top-3],[cx+3,top-3]]),()=>'#ffcf3a');dot(buf,cx,top-2,'#ff5c7a')}
+  else if(h==='bread'){P(ell(cx+.5,top-.6,4.6,2.4),(x,y,b,t)=>y<top-1.5?'#c98a4a':'#ecc487')}
+  else if(h==='bee'){[[cx-2,-1],[cx+2,1]].forEach(([x,d])=>{dot(buf,x,top-1,'#3a2232');dot(buf,x+d,top-2,'#3a2232');dot(buf,x+d,top-3,'#3a2232');P(R(x+d*2-1,top-5,2,2),()=>'#ffd34d')})}
+  else if(h==='beanie'){P(ell(cx+.5,top+.4,5,3.4).filter(([x,y])=>y<=top+1),(x,y)=>y===top+1?'#fffaf2':'#7cc8f6');P(R(cx,top-4,2,2),()=>'#fffaf2')}
+  else if(h==='flower'){P(R(cx+2,top-2,3,3),()=>'#ffd34d');[[cx+1,top-1],[cx+5,top-1],[cx+3,top-3],[cx+3,top+1]].forEach(([x,y])=>P([[x,y]],()=>'#ff9fb6'))}
+  else if(h==='shades'){const ex2=Math.round(HX-(cat?3.6:4)),ey2=Math.round(HY-1.6);for(let x=ex2-2;x<=ex2+3;x++){dot(buf,x,ey2,'#2b1d26');dot(buf,x,ey2+1,'#2b1d26')}dot(buf,ex2-1,ey2,'#8fd3ff');for(let x=ex2+4;x<=ex2+7;x++)dot(buf,x,ey2,'#2b1d26')}}
  const o=new Array(W*H).fill(null),sh=PAD+g.dy;for(let i=0;i<W*H;i++){const y=(i/W|0)+sh;if(buf[i]&&y>=0&&y<H)o[y*W+i%W]=buf[i]}return o}
 
 function render(sp,pose,f,scale=1){const c=document.createElement('canvas');c.width=W*scale;c.height=H*scale;const g=c.getContext('2d');const b=draw(sp,pose,f);
@@ -787,7 +813,7 @@ const FR=id=>FRIENDS.find(f=>f.id===id);
 const friendsOf=k=>FRIENDS.filter(f=>f.kind===k);
 function ppOf(h){if(h.pp&&h.pp.kind===h.kind)return h.pp;const f=FR(h.friend);if(f&&f.kind===(h.kind||f.kind))return f;return friendsOf(h.kind||'cat')[0]}
 const nameOf=h=>(h.pp&&h.pp.n)||ppOf(h).n;
-const PPC={};function ppSheet(h){const sp=ppOf(h),k=JSON.stringify(sp);return PPC[k]||(PPC[k]=PP.sheet(sp))}
+const PPC={};function ppSheet(h){const sp=Object.assign({},ppOf(h));if(h.hat&&h.hat!=='none')sp.hat=h.hat;const W1=WEARS[h.wear];if(W1&&W1.c){sp.wear=h.wear;sp.wearc=W1.c}const C1=COLLARS[h.collar];if(C1&&C1.c){sp.collar=C1.c;if(C1.bell)sp.bell=1;if(C1.scarf)sp.scarf=1}else if(h.collar==='none')delete sp.collar;const k=JSON.stringify(sp);return PPC[k]||(PPC[k]=PP.sheet(sp))}
 const ANIMAP={eat_meal:'eat',sleep_curl:'sleep',play:'happy',wag:'happy',grooming:'sit',meow:'idle',stretch:'idle'};
 function imgOf(h){return ppSheet(h).img}
 function frameOf(h,an,dir,t0,t){const A=ppSheet(h).map;an=ANIMAP[an]||an;if(!A[an])an='idle';const set=A[an];const n=Math.max(0,Math.floor((t-t0)/set.ms));return set.f[set.loop===false?Math.min(n,set.f.length-1):n%set.f.length]}
@@ -840,6 +866,7 @@ function drawRoom(t){const h=H();g.setTransform(2,0,0,2,0,0);g.imageSmoothingEna
  if(ball&&ball.phase==='floor')list.push({z:ball.i+ball.j+.5,f:()=>{const s=tileTop(ball.i,ball.j);ballPix(s.x,s.y+13)}});
  gifts.forEach(o=>list.push({z:o.i+o.j+.6,f:()=>{const s=tileTop(o.i,o.j);const x=s.x-6,y=s.y+22;g.fillStyle='#6e5662';g.fillRect(x-1,y-11,14,12);g.fillStyle=o.c;g.fillRect(x,y-10,12,10);g.fillStyle='#ff8a4c';g.fillRect(x+5,y-10,2,10);g.fillRect(x,y-6,12,2);g.fillRect(x+2,y-13,3,3);g.fillRect(x+7,y-13,3,3)}}));
  list.push({z:pet.i+pet.j+.01,f:drawPet});
+ guests.forEach(q=>list.push({z:q.i+q.j+.02,f:()=>drawGuest(q)}));
  list.sort((a,b)=>a.z-b.z).forEach(o=>o.f());
  mess.filter(m=>m.t==='tissue'||!m.t).forEach(drawMess);
  if(ball&&ball.phase==='fly'){const k=Math.min(1,(t-ball.t0)/ball.dur),e=tileTop(ball.i,ball.j);const x=ball.x0+(e.x-ball.x0)*k,y=ball.y0+(e.y+13-ball.y0)*k-Math.sin(k*Math.PI)*46;ballPix(x,y);if(k>=1)ballLand()}
@@ -848,6 +875,14 @@ function drawRoom(t){const h=H();g.setTransform(2,0,0,2,0,0);g.imageSmoothingEna
  hearts=hearts.filter(q=>(q.l-=1)>0);hearts.forEach(q=>{q.y-=.4;g.globalAlpha=Math.min(1,q.l/25);g.fillStyle='#ff8a4c';const x=Math.round(q.x),y=Math.round(q.y);g.fillRect(x+1,y,2,1);g.fillRect(x+4,y,2,1);g.fillRect(x,y+1,7,2);g.fillRect(x+1,y+3,5,1);g.fillRect(x+2,y+4,3,1);g.fillRect(x+3,y+5,1,1);g.globalAlpha=1});
 }
 const PSC=1;
+let guests=[];
+function mkGuest(look,name){const r=()=>.6+Math.random()*3.8;return{h:look,name,i:r(),j:r(),ti:r(),tj:r(),an:'idle',dir:'left',t0:performance.now(),wait:800+Math.random()*2000}}
+function stepGuests(dt){guests.forEach(q=>{const di=q.ti-q.i,dj=q.tj-q.j,d=Math.hypot(di,dj);
+ if(d<.04){if(q.an!=='idle'&&q.an!=='sit'){q.an=Math.random()<.4?'sit':'idle';q.t0=performance.now()}q.wait-=dt;if(q.wait<0){let k=0;do{q.ti=.5+Math.random()*4;q.tj=.5+Math.random()*4}while(k++<12&&occupied(Math.floor(q.ti),Math.floor(q.tj)));q.wait=1800+Math.random()*3500}}
+ else{if(q.an!=='walk'){q.an='walk';q.t0=performance.now()}const sp=dt*.0009;q.i+=di/d*Math.min(d,sp);q.j+=dj/d*Math.min(d,sp);const sdx=(di-dj)*32;if(Math.abs(sdx)>2)q.dir=sdx>0?'right':'left'}})}
+function drawGuest(q){const s=tileTop(q.i,q.j);const[x,y,w,hh,ox,oy]=frameOf(q.h,q.an,0,q.t0,performance.now());const img=imgOf(q.h);
+ if(q.dir==='right'){g.save();g.translate(Math.round(s.x),0);g.scale(-1,1);g.drawImage(img,x,y,w,hh,Math.round(ox*PSC),Math.round(s.y+oy*PSC),w*PSC,hh*PSC);g.restore()}else g.drawImage(img,x,y,w,hh,Math.round(s.x+ox*PSC),Math.round(s.y+oy*PSC),w*PSC,hh*PSC);
+ g.font='8px G11,monospace';const tw=Math.ceil(g.measureText(q.name).width)+6,tx=Math.round(s.x-tw/2),ty=Math.round(s.y+oy*PSC-6);g.fillStyle='rgba(255,253,247,.92)';g.fillRect(tx,ty-8,tw,10);g.fillStyle='#c3b2d3';g.fillRect(tx,ty+2,tw,1);g.fillStyle='#5b4a5e';g.textAlign='center';g.fillText(q.name,Math.round(s.x),ty);g.textAlign='left'}
 function ballPix(x,y){x=Math.round(x);y=Math.round(y);g.fillStyle='#6e5662';g.fillRect(x-3,y-2,6,4);g.fillRect(x-2,y-3,4,6);g.fillStyle='#ff8a4c';g.fillRect(x-2,y-2,4,4);g.fillStyle='#ffd36b';g.fillRect(x-2,y,4,1);g.fillStyle='#fff';g.fillRect(x-1,y-2,1,1)}
 function drawPet(){const h=H();const s=tileTop(pet.i,pet.j);const[x,y,w,hh,ox,oy]=frameOf(h,pet.anim,0,pet.animT,performance.now());const fl=pet.dir==='right';const fed=Math.min(view<0?S.fed:h.fed,5);const sx=1+fed*.08;const bb=pet.bounce>.05?Math.round(Math.abs(Math.sin(performance.now()*.02))*pet.bounce*3):0;
  if(fl){g.save();g.translate(Math.round(s.x),0);g.scale(-1,1);g.drawImage(imgOf(h),x,y,w,hh,Math.round(ox*sx*PSC),Math.round(s.y+oy*PSC-bb-(pet.hopY||0)),Math.round(w*sx*PSC),hh*PSC);g.restore()}else g.drawImage(imgOf(h),x,y,w,hh,Math.round(s.x+ox*sx*PSC),Math.round(s.y+oy*PSC-bb-(pet.hopY||0)),Math.round(w*sx*PSC),hh*PSC);
@@ -857,6 +892,7 @@ function drawPet(){const h=H();const s=tileTop(pet.i,pet.j);const[x,y,w,hh,ox,oy
 let last=0;
 function loop(t){requestAnimationFrame(loop);const dt=Math.min(50,t-last);last=t;
  // pet ai
+ stepGuests(dt);
  if(!pet.path)pet.path=[];const leg=pet.path[0]||{i:pet.ti,j:pet.tj,m:'walk'};const di=leg.i-pet.i,dj=leg.j-pet.j,dist=Math.hypot(di,dj);
  if(dist>.03){const hop=leg.m==='hop';if(hop&&!leg.L)leg.L=dist;const sp=dt*(hop?.0026:.0011)*(H().fed>=5?.45:1);pet.i+=di/dist*Math.min(dist,sp);pet.j+=dj/dist*Math.min(dist,sp);pet.walk+=dt*.018;pet.walking=!hop;pet.hopping=hop;pet.hopY=hop?Math.sin(Math.min(1,1-(dist-sp)/leg.L)*Math.PI)*9:0;const sdx=(di-dj)*32;if(!hop&&Math.abs(sdx)>2)pet.dir=sdx>0?'right':'left'}
  else if(pet.path.length){pet.path.shift();pet.hopY=0;pet.hopping=false}
@@ -983,7 +1019,7 @@ $('petBtn').onclick=()=>{petPet();careSay(view<0?rnd(['골골골… 기분 좋�
 $('clean').onclick=()=>{if(!mess.length){say(view<0?'치울 게 없어. 깨끗해!':'이제 깨끗해. 고마워!',H().name);return}cleanOne(0)};
 $('snap').onclick=()=>{const c=document.createElement('canvas');c.width=336;c.height=252;c.getContext('2d').drawImage(rc,0,0,336,252);addAlbum(c.toDataURL('image/jpeg',.85));flashT=220;save();hud();toast(view<0?'사진첩에 저장했어요':H().name+'네 집 사진을 사진첩에 저장했어요')};
 
-$('guest').onclick=()=>{const nb=rnd(NEIGH);const cl=mess.length;mess=[];tipped=false;S.water=true;noteFx=S.gb.length+1;S.today++;S.total++;S.guests++;for(let k=0;k<6;k++)paws.push({i:4.6-k*.55,j:1+k*.35+(k%2)*.2});let gi=0,gj=0;for(let k=0;k<20;k++){gi=Math.random()*N|0;gj=Math.random()*N|0;if(!occupied(gi,gj))break}gifts.push({i:gi+.5,j:gj+.5,c:rnd(['#9fd3ff','#ffe07a','#b9e6a0','#ffc2d6']),from:nb.n});S.gb.unshift({s:rnd(STAMPS),t:rnd(PHRASES),w:nb.n+'네',d:S.day});addNews(nb.n+'네 집사가 와서 '+(cl?'청소 '+cl+'개, ':'')+'물 채우고 공 놀이 해 주고 갔어요');save();hud();say(nb.n+'네 집사가 우리 아기랑 놀아 주고 벽에 포스트잇을 붙이고 갔어. 선물 상자도 두고 갔대!','알림')};
+$('guest').onclick=()=>{const nb=rnd(NEIGH);{const gh=nbHomes[NEIGH.indexOf(nb)];if(gh)guests=[mkGuest(gh,nb.n+'네')]}const cl=mess.length;mess=[];tipped=false;S.water=true;noteFx=S.gb.length+1;S.today++;S.total++;S.guests++;for(let k=0;k<6;k++)paws.push({i:4.6-k*.55,j:1+k*.35+(k%2)*.2});let gi=0,gj=0;for(let k=0;k<20;k++){gi=Math.random()*N|0;gj=Math.random()*N|0;if(!occupied(gi,gj))break}gifts.push({i:gi+.5,j:gj+.5,c:rnd(['#9fd3ff','#ffe07a','#b9e6a0','#ffc2d6']),from:nb.n});S.gb.unshift({s:rnd(STAMPS),t:rnd(PHRASES),w:nb.n+'네',d:S.day});addNews(nb.n+'네 집사가 와서 '+(cl?'청소 '+cl+'개, ':'')+'물 채우고 공 놀이 해 주고 갔어요');save();hud();say(nb.n+'네 집사가 우리 아기랑 놀아 주고 벽에 포스트잇을 붙이고 갔어. 선물 상자도 두고 갔대!','알림')};
 $('away').onclick=()=>{resetPlay();tipped=true;S.water=false;makeMess(14);say('집 비운 사이 사고를 쳤어. 휴지 뜯고 화분 엎고, 오줌이랑 응가도… 눌러서 치워 줘!')};
 $('next').onclick=()=>{S.guests=0;S.day++;S.fed=0;S.water=false;S.today=0;foodT=0;paws=[];gifts=[];mess=[];tipped=false;addNews(S.day+'일째 아침이 밝았어요');save();hud();say('새 아침이야. '+S.day+'일째. 밤사이 다이어리도 써 놨어. 체육 시간 덕분에 배도 원래대로 돌아왔어.')};
 function diaryText(){const g=S.guests;const a=['오늘은 손님이 '+g+'명이나 왔다. 다들 나만 보고 갔다. 역시 나는 인기 스타.','밥을 '+S.fed+'그릇 먹었다. '+(S.fed>=5?'배가 빵빵해서 굴러다녔다.':'조금 더 먹고 싶었다.'),'창문 밖에 새가 지나갔다. 집사는 그것도 모르고 일만 했다.'];S.guests=0;return rnd(a)}
@@ -992,7 +1028,7 @@ function diaryText(){const g=S.guests;const a=['오늘은 손님이 '+g+'명이�
 let lastNb=-1;function randNb(){let k,n=0;do{k=Math.random()*NEIGH.length|0}while(n++<20&&(k===view||k===lastNb));lastNb=k;return k}
 function visReport(){if(view<0||!vis)return;const L=[['밥',vis.feed,'번'],['물',vis.water,'번'],['간식',vis.treat,'개'],['공 던지기',vis.ball,'번'],['장난감',vis.toy,'번'],['쓰다듬기',vis.pet,'번'],['청소',vis.clean,'개'],['포스트잇',vis.note,'장']].filter(x=>x[1]);if(L.length)addNews(H().name+'네 집 돌봐 주고 옴: '+L.map(x=>x[0]+' '+x[1]+x[2]).join(', '));vis=null}
 async function goNeighbor(ix){visReport();view=ix;decor=false;$('tray').classList.remove('on');$('decoBtn').textContent='꾸미기';resetPlay();paws=[];gifts=[];foodT=0;pet.path=[];pet.i=pet.ti=2.5;pet.j=pet.tj=2.5;const h=H();h.today++;h.total++;h.water=false;
- vis={feed:0,water:0,treat:0,ball:0,toy:0,pet:0,clean:0,note:0};tipped=Math.random()<.55;makeMess(5+(Math.random()*8|0));
+ vis={feed:0,water:0,treat:0,ball:0,toy:0,pet:0,clean:0,note:0};guests=S.onboarded?[mkGuest(S,'우리 '+S.name)]:[];if(h.remote&&S.onboarded&&S.made)ownRpc('leave_visit',{p_home:h.id}).catch(()=>{});tipped=Math.random()<.55;makeMess(5+(Math.random()*8|0));
  await ensurePet();hud();say('주인이 일 나가서 혼자 있었어… 집이 엉망이지? 같이 놀아 줄래?',h.name)}
 $('surf').onclick=()=>nextHome();
 $('vNext').onclick=()=>nextHome();
@@ -1007,7 +1043,7 @@ function hideSug(){$('sug').classList.remove('on')}
 setInterval(()=>{if(sugDone||S.onboarded||S.noMake||view<0||!vis||obOpen)return;const c=Object.values(vis).reduce((a,b)=>a+b,0);if(c<3&&!vis.note)return;sugDone=true;$('sugT').textContent=H().name+' 돌봐 줘서 고마워요. 우리 아기 홈피도 만들어 볼까요?';$('sug').classList.add('on')},1000);
 $('sugYes').onclick=()=>{hideSug();openOb()};
 $('sugNo').onclick=()=>{hideSug();S.noMake=1;save();toast('언제든 「우리 아기 홈피 만들기」로 시작할 수 있어요',3000)};
-$('vHome').onclick=async()=>{if(!S.onboarded){hideSug();openOb();return}visReport();resetPlay();view=-1;pet.path=[];pet.i=pet.ti=2.5;pet.j=pet.tj=3.5;await ensurePet();hud();say('다녀왔어! 옆집 구경 재밌었다.')};
+$('vHome').onclick=async()=>{if(!S.onboarded){hideSug();openOb();return}visReport();resetPlay();view=-1;guests=[];loadGuests();pet.path=[];pet.i=pet.ti=2.5;pet.j=pet.tj=3.5;await ensurePet();hud();say('다녀왔어! 옆집 구경 재밌었다.')};
 $('vForm').onsubmit=e=>{e.preventDefault();const t=$('vNote').value.trim();if(!t){$('vNote').focus();return}if(!S.onboarded&&S.nick===undefined){$('nick').classList.add('on');setTimeout(()=>$('nkIn').focus(),50);return}$('vNote').value='';const h=H(),st=rnd(STAMPS);h.gb.unshift({s:st,t,w:me(),d:S.day,me:1});if(h.remote)rpc('add_note',{p_home:h.id,p_stamp:st,p_body:t,p_writer:me()}).catch(e=>{console.warn(e.message);toast('포스트잇이 서버에 안 붙었어요. 잠시 뒤 다시 해 주세요.')});vis&&vis.note++;noteFx=h.gb.length;save();hud();toast(h.name+'네 벽에 포스트잇을 붙였어요');careSay('포스트잇 고마워! 주인이 오면 보여 줄게.')};
 
 /* guestbook */
@@ -1029,7 +1065,7 @@ $('pvClose').onclick=()=>$('pv').classList.remove('on');
 $('pvDel').onclick=()=>{if(view>=0)return;{const m=meta(S,pvU);if(m.id)ownRpc('del_photo',{p_photo:m.id}).catch(()=>{})}S.album=S.album.filter(a=>a!==pvU);save();hud();$('pv').classList.remove('on');toast('사진을 내렸어요')};
 
 /* shop */
-let shopCat='가구';const SC=['가구','소품','멍냥','벽','벽지','바닥','우리 아기','배경음악'];
+let shopCat='가구';const SC=['가구','소품','멍냥','벽','벽지','바닥','우리 아기','옷장','배경음악'];
 $('cats').innerHTML='';SC.forEach(c=>{const b=document.createElement('button');b.textContent=c;b.onclick=()=>{shopCat=c;renderShop()};$('cats').append(b)});
 function renderShop(){[...$('cats').children].forEach(b=>b.classList.toggle('on',b.textContent===shopCat));const box=$('goods');box.innerHTML='';
  const card=(cv,name,price,btnTxt,fn,cols)=>{const d=document.createElement('div');d.className='card';d.append(cv);const n=document.createElement('div');n.textContent=name;d.append(n);if(cols)d.append(cols);const b=document.createElement('button');b.className='btn sm'+(btnTxt==='가져오기'||btnTxt==='바꾸기'?' pri':'');b.textContent=btnTxt;b.onclick=fn;d.append(b);box.append(d)};
@@ -1041,6 +1077,9 @@ function renderShop(){[...$('cats').children].forEach(b=>b.classList.toggle('on'
  if(shopCat==='벽지')sw(WALLS,'wall',(x,k)=>{for(let u=0;u<48;u++)for(let v=0;v<40;v++){x.fillStyle=wallPix(k,u*3,v*1.6+6);x.fillRect(u,39-v,1,1)}});
  if(shopCat==='바닥')sw(FLOORS,'floor',(x,k)=>{for(let u=0;u<48;u++)for(let v=0;v<40;v++){x.fillStyle=floorPix(k,u/16,v/16);x.fillRect(u,v,1,1)}});
  if(shopCat==='우리 아기'){rankFriends(S.kind,S.color,S.color2).forEach(f=>{const on=ppOf(S).id===f.id;const cv=petThumb({kind:f.kind,friend:f.id},1,48,40);cv.style.width='66px';cv.style.height='55px';card(cv,f.n,0,on?'쓰는 중':'바꾸기',async()=>{if(on)return;S.friend=f.id;S.pp=null;S.breedTxt=f.n+' · '+(S.age||'3살');save();renderShop();hud();drawProfile()})})}
+ if(shopCat==='옷장'){const lbl=t=>{const d=document.createElement('div');d.className='wlbl';d.textContent=t;box.append(d)};
+  const wardrobe=(dict,key,title)=>{lbl(title);Object.entries(dict).forEach(([k,d])=>{const cur=(S[key]||'none')===k;const cv=petThumb(Object.assign({},S,{[key]:k}),1,48,40);cv.style.width='66px';cv.style.height='55px';card(cv,d.n,0,cur?'쓰는 중':'바꾸기',()=>{if(cur)return;S[key]=k;save();renderShop();hud();drawProfile();toast('우리 아기가 「'+d.n+'」'+(k==='none'?'로 바꿨어요':'을(를) 했어요'))})})};
+  wardrobe(HATS,'hat','모자');wardrobe(WEARS,'wear','옷');wardrobe(COLLARS,'collar','목걸이')}
  if(shopCat==='배경음악')sw(TRACKS,'track',(x,k)=>{x.fillStyle='#fff1e8';x.fillRect(0,0,48,40);x.fillStyle='#ff8a4c';x.font='22px G11';x.textAlign='center';x.fillText('♪',24,28)});}
 
 /* profile, share */
@@ -1123,7 +1162,7 @@ $('file3').onchange=async e=>{const f=e.target.files[0];if(!f||!pickIt)return;co
 await ensurePet();hud();renderStore();requestAnimationFrame(loop);
 let viaLink=false;
 {const hh=linkAddr();if(hh&&hh!==S.id){const ix=NEIGH.findIndex(n=>n.id===hh);if(ix>=0){viaLink=true;goNeighbor(ix)}else viaLink=await goRemote(hh)}}
-if(!viaLink)syncOwn();
+if(!viaLink)syncOwn().then(loadGuests);
 if(viaLink&&!S.onboarded)toast(H().name+'네 집에 놀러 왔어요. 주인이 없는 사이 돌봐 주세요.',4000);
 else if(!S.onboarded)$('wel').classList.add('on');else if(!viaLink)say('다녀왔어! 오늘은 누가 놀러 올까?');
 window.__ok=true;
